@@ -11,6 +11,7 @@ from dual_claude.claude_simple import ClaudeSimple
 from dual_claude.logger import ConversationLogger
 from dual_claude.tui import DualClaudeTUI
 from dual_claude.parser import OutputParser
+from dual_claude.tool_parser import ToolCallParser
 
 
 class OrchestratorSimple:
@@ -305,7 +306,25 @@ Execute ALL steps in this plan now. Create files, write code, run tests - do eve
 
 Begin execution:"""
 
-            execution_response, _ = self.worker.send_prompt(execution_prompt, timeout=600, model=self.model)
+            # Define callback for real-time output
+            def output_callback(line: str):
+                tool_call = ToolCallParser.parse_line(line)
+
+                if tool_call:
+                    icon = ToolCallParser.get_tool_icon(tool_call['tool'])
+                    desc = f": {tool_call['description']}" if tool_call['description'] else ""
+                    self.tui.log("WORKER-TOOL", f"{icon} {tool_call['tool']}{desc}", "blue")
+                elif line.strip():
+                    # Show non-empty lines as regular output
+                    self.tui.log("WORKER-OUT", line, "dim")
+
+            # Use streaming execution for real-time visibility
+            execution_response, _ = self.worker.send_prompt_streaming(
+                execution_prompt,
+                callback=output_callback,
+                timeout=600,
+                model=self.model
+            )
 
             result_preview = execution_response[:200] + "..." if len(execution_response) > 200 else execution_response
             self.tui.log("WORKER", f"Completed: {result_preview}", "green")
@@ -332,7 +351,25 @@ Execute ALL steps in this plan now. Create files, write code, run tests - do eve
 
 Begin execution:"""
 
-            execution_response, _ = self.worker.send_prompt(execution_prompt, timeout=600, model=self.model, debug=self.debug)
+            # Define callback for real-time output
+            def output_callback(line: str):
+                tool_call = ToolCallParser.parse_line(line)
+
+                if tool_call:
+                    icon = ToolCallParser.get_tool_icon(tool_call['tool'])
+                    desc = f": {tool_call['description']}" if tool_call['description'] else ""
+                    self.tui.log("WORKER-TOOL", f"{icon} {tool_call['tool']}{desc}", "blue")
+                elif line.strip():
+                    # Show non-empty lines as regular output
+                    self.tui.log("WORKER-OUT", line, "dim")
+
+            # Use streaming execution for real-time visibility
+            execution_response, _ = self.worker.send_prompt_streaming(
+                execution_prompt,
+                callback=output_callback,
+                timeout=600,
+                model=self.model
+            )
 
             result_preview = execution_response[:200] + "..." if len(execution_response) > 200 else execution_response
             self.tui.log("WORKER", f"Completed: {result_preview}", "green")
